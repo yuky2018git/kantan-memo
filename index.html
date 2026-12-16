@@ -1,0 +1,236 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f7fc">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="かんたんメモ">
+<title>かんたんメモ</title>
+<link rel="manifest" href="manifest.json">
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#f5f7fc;color:#202638;
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+}
+main{max-width:600px;margin:auto;padding:18px 0 40px}
+header{display:flex;justify-content:space-between;align-items:center}
+h1{font-size:26px;margin:12px 0}
+.sub{color:#7d8798;font-size:13px}
+button,input,textarea{font:inherit}
+button{border:0;border-radius:12px;padding:12px 16px;cursor:pointer}
+.add{background:#3478ed;color:white;font-size:15px}
+.search,input,textarea{
+ width:100%;border:1px solid #e1e5ed;background:white;
+ border-radius:13px;padding:14px;font-size:16px;outline:none;
+}
+.search{margin:20px 0 12px}
+textarea{min-height:150px;resize:vertical;line-height:1.6}
+input:focus,textarea:focus{border-color:#3478ed}
+#editor{display:none;background:white;padding:17px;border-radius:17px;margin:12px 0}
+#editor h2{font-size:19px;margin:0 0 12px}
+#editor input,#editor textarea{margin-bottom:10px}
+.actions{display:flex;gap:9px}
+.actions button{flex:1}
+.save{background:#3478ed;color:white}
+.cancel{background:#edf0f5}
+.note{background:white;padding:17px;border-radius:16px;margin:12px 0;box-shadow:0 2px 9px #24324a0b}
+.note h3{margin:0 0 8px;font-size:17px;overflow-wrap:anywhere}
+.note p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;margin:0 0 12px;color:#525d70}
+.date{font-size:11px;color:#929aaa;margin-bottom:12px}
+.note-actions{display:flex;gap:8px}
+.note-actions button{padding:9px 15px;font-size:13px}
+.edit{background:#edf3ff;color:#2768c8}
+.delete{background:#fff0f0;color:#c34242}
+.empty{text-align:center;color:#8a93a3;padding:45px 10px}
+.count{font-size:13px;color:#8a93a3}
+#status{font-size:12px;color:#34835c;margin-top:15px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div>
+  <h1>📝 かんたんメモ</h1>
+  <div class="sub">あなた専用のメモ帳</div>
+ </div>
+ <button class="add" onclick="newNote()">＋ 新規作成</button>
+</header>
+
+<section id="editor">
+ <h2 id="editorTitle">新しいメモ</h2>
+ <input id="title" placeholder="タイトル">
+ <textarea id="body" placeholder="メモを入力してください"></textarea>
+ <div class="actions">
+  <button class="save" onclick="saveNote()">保存する</button>
+  <button class="cancel" onclick="closeEditor()">キャンセル</button>
+ </div>
+</section>
+
+<input class="search" id="search" placeholder="🔍 メモを検索..." oninput="render()">
+<div class="count" id="count"></div>
+<section id="notes"></section>
+<div id="status">端末内に保存します</div>
+</main>
+
+<script>
+const DB_NAME="KantanMemoDB";
+const STORE="notes";
+let db;
+let editingId=null;
+let notes=[];
+
+function openDB(){
+ return new Promise((resolve,reject)=>{
+  const request=indexedDB.open(DB_NAME,1);
+  request.onupgradeneeded=()=>{
+   const d=request.result;
+   if(!d.objectStoreNames.contains(STORE)){
+    d.createObjectStore(STORE,{keyPath:"id",autoIncrement:true});
+   }
+  };
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+ });
+}
+
+function transaction(mode,action){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(STORE,mode);
+  const store=tx.objectStore(STORE);
+  const request=action(store);
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+ });
+}
+
+async function loadNotes(){
+ try{
+  notes=await transaction("readonly",s=>s.getAll());
+  notes.sort((a,b)=>b.updated-a.updated);
+  render();
+ }catch(e){
+  document.getElementById("status").textContent="保存データを読み込めませんでした";
+ }
+}
+
+function newNote(){
+ editingId=null;
+ document.getElementById("editorTitle").textContent="新しいメモ";
+ document.getElementById("title").value="";
+ document.getElementById("body").value="";
+ document.getElementById("editor").style.display="block";
+ document.getElementById("title").focus();
+}
+
+function closeEditor(){
+ document.getElementById("editor").style.display="none";
+ editingId=null;
+}
+
+async function saveNote(){
+ const title=document.getElementById("title").value.trim()||"無題";
+ const body=document.getElementById("body").value.trim();
+
+ if(!title&&!body){
+  alert("メモを入力してください");
+  return;
+ }
+
+ const now=Date.now();
+ const note={title,body,updated:now};
+
+ try{
+  if(editingId!==null){
+   note.id=editingId;
+   await transaction("readwrite",s=>s.put(note));
+  }else{
+   await transaction("readwrite",s=>s.add(note));
+  }
+  closeEditor();
+  await loadNotes();
+  document.getElementById("status").textContent="✓ 保存しました";
+ }catch(e){
+  alert("保存できませんでした。もう一度お試しください。");
+ }
+}
+
+function editNote(id){
+ const n=notes.find(x=>x.id===id);
+ if(!n)return;
+ editingId=id;
+ document.getElementById("editorTitle").textContent="メモを編集";
+ document.getElementById("title").value=n.title;
+ document.getElementById("body").value=n.body;
+ document.getElementById("editor").style.display="block";
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+async function deleteNote(id){
+ if(!confirm("このメモを削除しますか？"))return;
+ try{
+  await transaction("readwrite",s=>s.delete(id));
+  if(editingId===id)closeEditor();
+  await loadNotes();
+  document.getElementById("status").textContent="削除しました";
+ }catch(e){alert("削除できませんでした");}
+}
+
+function render(){
+ const q=document.getElementById("search").value.toLowerCase();
+ const filtered=notes.filter(n=>
+  (n.title+" "+n.body).toLowerCase().includes(q)
+ );
+ const area=document.getElementById("notes");
+ area.replaceChildren();
+ document.getElementById("count").textContent=filtered.length+" 件のメモ";
+
+ if(!filtered.length){
+  const empty=document.createElement("div");
+  empty.className="empty";
+  empty.textContent=q?"検索結果がありません":"メモはまだありません";
+  area.append(empty);
+  return;
+ }
+
+ filtered.forEach(n=>{
+  const card=document.createElement("article");
+  card.className="note";
+  const h=document.createElement("h3");
+  h.textContent=n.title;
+  const p=document.createElement("p");
+  p.textContent=n.body;
+  const date=document.createElement("div");
+  date.className="date";
+  date.textContent="更新："+new Date(n.updated).toLocaleString("ja-JP");
+  const actions=document.createElement("div");
+  actions.className="note-actions";
+  const edit=document.createElement("button");
+  edit.className="edit";
+  edit.textContent="編集";
+  edit.onclick=()=>editNote(n.id);
+  const del=document.createElement("button");
+  del.className="delete";
+  del.textContent="削除";
+  del.onclick=()=>deleteNote(n.id);
+  actions.append(edit,del);
+  card.append(h,p,date,actions);
+  area.append(card);
+ });
+}
+
+(async()=>{
+ try{
+  db=await openDB();
+  await loadNotes();
+ }catch(e){
+  document.getElementById("status").textContent="このブラウザでは保存機能を利用できません";
+ }
+})();
+</script>
+</body>
+</html>
