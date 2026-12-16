@@ -118,21 +118,22 @@ async function loadNotes(){
  }
 }
 
-
 function newNote(){
- editingId=null;
- document.getElementById("editorTitle").textContent="新しいメモ";
+  editingId = null;
+  document.getElementById("editorTitle").textContent = "新しいメモ";
 
- const today = new Date();
- const dateTitle =
-   today.getFullYear() + "/" +
-   String(today.getMonth() + 1).padStart(2, "0") + "/" +
-   String(today.getDate()).padStart(2, "0");
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
 
- document.getElementById("title").value=dateTitle;
- document.getElementById("body").value="";
- document.getElementById("editor").style.display="block";
- document.getElementById("title").focus();
+  const dateTitle = `${year}/${month}/${day}`;
+
+  document.getElementById("title").value = dateTitle;
+  document.getElementById("body").value = "";
+
+  document.getElementById("editor").style.display = "block";
+  document.getElementById("title").focus();
 }
 
 
