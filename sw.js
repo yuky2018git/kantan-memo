@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "kantan-memo-v1";
+const CACHE_NAME = "kantan-memo-v2";
 
 const FILES = [
   "./",
