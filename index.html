@@ -62,6 +62,8 @@ input:focus,textarea:focus{border-color:#3478ed}
  <button class="add" onclick="newNote()">＋ 新規作成</button>
 </header>
 
+<button class="export" onclick="exportNotes()">📄 テキストファイルに保存</button>
+
 <section id="editor">
  <h2 id="editorTitle">新しいメモ</h2>
  <input id="title" placeholder="タイトル">
@@ -75,7 +77,6 @@ input:focus,textarea:focus{border-color:#3478ed}
 <input class="search" id="search" placeholder="🔍 メモを検索..." oninput="render()">
 <div class="count" id="count"></div>
 <section id="notes"></section>
-<button class="export" onclick="exportNotes()">📄 テキストファイルに保存</button>
 <div id="status">メモは端末内に保存されます。定期的にテキストファイルへ保存してください。</div>
 </main>
 
